@@ -17,7 +17,9 @@ env:
   # NUGET_PUBLISH_KEY: ${{ YOUR NUGET PUBLISH KEY HERE }}
   NUGET_FEED_URL: https://api.nuget.org/v3/index.json
   PUBLISH_NUGET: false
-  # PYPI PUBLISHING USES PYPI TRUSTED PUBLISHING (OIDC), SO NO PYPI_API_TOKEN SECRET IS NEEDED.
+  # PYPI PUBLISHING USES PYPI TRUSTED PUBLISHING (OIDC) WHEN THE `PYPI_TRUSTED_PUBLISHING`
+  # REPOSITORY VARIABLE IS SET TO `true`. OTHERWISE IT FALLS BACK TO THE PYPI_API_TOKEN
+  # SECRET, UNTIL THE TRUSTED PUBLISHER ON PYPI.ORG IS SET UP AND THE TOKEN IS REMOVED.
   # THE TRUSTED PUBLISHER ON PYPI.ORG IS BOUND TO THIS FILE (release.yml) AND THE
   # `pulumi-onepassword` ENVIRONMENT; RENAMING EITHER BREAKS PUBLISHING.
   PUBLISH_PYPI: true
@@ -140,8 +142,10 @@ jobs:
         name: Publish to PyPI
         uses: step-security/gh-action-pypi-publish@ef63b3f651e4131083ceb916595ce721a1959385 # v1.14.0
         with:
-          # No password: the action exchanges the job's OIDC token for a short-lived
-          # PyPI token and attaches PEP 740 attestations to the uploaded files.
+          # With no password, the action exchanges the job's OIDC token for a short-lived
+          # PyPI token and attaches PEP 740 attestations to the uploaded files. Until the
+          # PYPI_TRUSTED_PUBLISHING variable is `true`, it uploads with the API token instead.
+          password: ${{ vars.PYPI_TRUSTED_PUBLISHING != 'true' && secrets.PYPI_API_TOKEN || '' }}
           packages-dir: ${{github.workspace}}/sdk/python/bin/dist
 
       - if: ${{ matrix.language == 'nodejs' && env.PUBLISH_NPM == 'true' }}
