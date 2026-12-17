@@ -17,11 +17,9 @@ env:
   # NUGET_PUBLISH_KEY: ${{ YOUR NUGET PUBLISH KEY HERE }}
   NUGET_FEED_URL: https://api.nuget.org/v3/index.json
   PUBLISH_NUGET: false
-  # IF YOU NEED TO PUBLISH A PYPI PACKAGE SET PUBLISH_PYPI: TRUE AND CHANGE PYPI_PASSWORD, PYPI_USERNAME TO YOUR CREDENTIALS.
-  # IF YOU WANT TO PUBLISH TO AN ALTERNATIVE PYPI REGISTRY THEN ENSURE THE PYPI_REPOSITORY_URL IS SET.
-  PYPI_USERNAME: __token__
-  PYPI_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-  PYPI_REPOSITORY_URL: ""
+  # PYPI PUBLISHING USES THE PYPI_API_TOKEN SECRET WHILE IT IS SET, AND PYPI TRUSTED
+  # PUBLISHING (OIDC) ONCE IT IS DELETED. THE TRUSTED PUBLISHER ON PYPI.ORG IS BOUND TO
+  # THIS FILE (release.yml) AND THE `pypi` ENVIRONMENT; RENAMING EITHER BREAKS PUBLISHING.
   PUBLISH_PYPI: true
 jobs:
   publish_binary:
@@ -60,11 +58,13 @@ jobs:
     name: Publish SDKs
     runs-on: ubuntu-latest
     needs: publish_binary
-    # Must match the environment on the npm trusted publisher config.
-    environment: pulumi-onepassword
+    # Must match the environments on the trusted publisher configs: the python job runs in
+    # `pypi` (PyPI) and the others in `pulumi-onepassword` (npm). Separate environments mean
+    # only the python job can get an OIDC token PyPI accepts.
+    environment: ${{ matrix.language == 'python' && 'pypi' || 'pulumi-onepassword' }}
     permissions:
       contents: read
-      id-token: write # npm trusted publishing (OIDC)
+      id-token: write # npm and PyPI trusted publishing (OIDC)
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
@@ -142,8 +142,10 @@ jobs:
         name: Publish to PyPI
         uses: step-security/gh-action-pypi-publish@ef63b3f651e4131083ceb916595ce721a1959385 # v1.14.0
         with:
-          user: ${{ env.PYPI_USERNAME }}
-          password: ${{ env.PYPI_PASSWORD }}
+          # While the PYPI_API_TOKEN secret is set, the action uploads with it. Once the secret
+          # is deleted, the password is empty, so the action exchanges the job's OIDC token for
+          # a short-lived PyPI token and attaches PEP 740 attestations to the uploaded files.
+          password: ${{ secrets.PYPI_API_TOKEN }}
           packages-dir: ${{github.workspace}}/sdk/python/bin/dist
 
       - if: ${{ matrix.language == 'nodejs' && env.PUBLISH_NPM == 'true' }}
