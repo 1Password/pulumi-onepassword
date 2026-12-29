@@ -20,7 +20,6 @@ import * as utilities from "./utilities";
  */
 export function getVault(args?: GetVaultArgs, opts?: pulumi.InvokeOptions): Promise<GetVaultResult> {
     args = args || {};
-
     opts = pulumi.mergeOptions(utilities.resourceOptsDefaults(), opts || {});
     return pulumi.runtime.invoke("onepassword:index/getVault:getVault", {
         "name": args.name,
@@ -75,7 +74,12 @@ export interface GetVaultResult {
  * ```
  */
 export function getVaultOutput(args?: GetVaultOutputArgs, opts?: pulumi.InvokeOptions): pulumi.Output<GetVaultResult> {
-    return pulumi.output(args).apply((a: any) => getVault(a, opts))
+    args = args || {};
+    opts = pulumi.mergeOptions(utilities.resourceOptsDefaults(), opts || {});
+    return pulumi.runtime.invokeOutput("onepassword:index/getVault:getVault", {
+        "name": args.name,
+        "uuid": args.uuid,
+    }, opts);
 }
 
 /**
